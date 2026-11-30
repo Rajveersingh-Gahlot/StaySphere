@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyResponse;
+import com.rajveersingh.staysphere.dto.property.PropertyImageResponse;
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
 import com.rajveersingh.staysphere.entity.PgProperty;
 import com.rajveersingh.staysphere.entity.PropertyImage;
@@ -129,6 +130,35 @@ public class TenantPropertyService {
                 .orElse(null);
 
         return toTenantPropertyResponse(property, coverImageUrl);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PropertyImageResponse> getPropertyImages(UUID propertyId) {
+
+        propertyRepository.findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
+
+        List<PropertyImage> images = propertyImageRepository
+                .findByProperty_IdAndProperty_StatusOrderByIsCoverDescCreatedAtAscIdAsc(
+                    propertyId,PropertyStatus.ACTIVE);
+
+        return images.stream()
+                .map(this::toPropertyImageResponse)
+                .toList();
+    }
+
+    private PropertyImageResponse toPropertyImageResponse(PropertyImage image) {
+
+        PropertyImageResponse response = new PropertyImageResponse();
+
+        response.setId(image.getId());
+        response.setPropertyId(image.getProperty().getId());
+        response.setImageUrl(image.getImageUrl());
+        response.setCover(image.isCover());
+        response.setCreatedAt(image.getCreatedAt());
+        response.setUpdatedAt(image.getUpdatedAt());
+
+        return response;
     }
 
     private TenantPropertyResponse toTenantPropertyResponse(

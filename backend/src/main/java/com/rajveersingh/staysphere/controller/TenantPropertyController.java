@@ -1,6 +1,7 @@
 package com.rajveersingh.staysphere.controller;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rajveersingh.staysphere.dto.property.PropertyImageResponse;
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyResponse;
 import com.rajveersingh.staysphere.enums.property.PgType;
@@ -51,6 +53,14 @@ public class TenantPropertyController {
     @GetMapping("/{propertyId}")
     public ResponseEntity<TenantPropertyResponse> getPropertyById(@PathVariable UUID propertyId) {
         TenantPropertyResponse response = tenantPropertyService.getPropertyById(propertyId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{propertyId}/images")
+    public ResponseEntity<List<PropertyImageResponse>> getPropertyImages( @PathVariable UUID propertyId) {
+
+        List<PropertyImageResponse> response = tenantPropertyService.getPropertyImages(propertyId);
 
         return ResponseEntity.ok(response);
     }
