@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.rajveersingh.staysphere.entity.PropertyImage;
+import com.rajveersingh.staysphere.enums.property.PropertyStatus;
 
 public interface PropertyImageRepository extends JpaRepository<PropertyImage, UUID> {
 
@@ -19,4 +20,9 @@ public interface PropertyImageRepository extends JpaRepository<PropertyImage, UU
     Optional<PropertyImage> findByProperty_IdAndIsCoverTrue(UUID propertyId);
 
     Optional<PropertyImage> findFirstByProperty_IdOrderByCreatedAtAscIdAsc(UUID propertyId);
+
+    List<PropertyImage> findByProperty_IdInAndIsCoverTrue(List<UUID> propertyIds);
+
+    List<PropertyImage> findByProperty_IdAndProperty_StatusOrderByIsCoverDescCreatedAtAscIdAsc(
+            UUID propertyId, PropertyStatus status);
 }

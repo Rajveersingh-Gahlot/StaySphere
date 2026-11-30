@@ -1,0 +1,47 @@
+package com.rajveersingh.staysphere.controller;
+
+import java.math.BigDecimal;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
+import com.rajveersingh.staysphere.enums.property.PgType;
+import com.rajveersingh.staysphere.service.TenantPropertyService;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/tenant/properties")
+@RequiredArgsConstructor
+public class TenantPropertyController {
+
+    private final TenantPropertyService tenantPropertyService;
+
+    @GetMapping
+    public ResponseEntity<TenantPropertyPageResponse> getProperties(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) PgType pgType,
+            @RequestParam(required = false) BigDecimal minRent,
+            @RequestParam(required = false) BigDecimal maxRent,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "newest") String sort) {
+
+        TenantPropertyPageResponse response = tenantPropertyService.getProperties(
+                keyword,
+                city,
+                pgType,
+                minRent,
+                maxRent,
+                page,
+                size,
+                sort);
+
+        return ResponseEntity.ok(response);
+    }
+}
