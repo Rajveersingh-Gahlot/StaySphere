@@ -1,14 +1,17 @@
 package com.rajveersingh.staysphere.controller;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
+import com.rajveersingh.staysphere.dto.tenant.TenantPropertyResponse;
 import com.rajveersingh.staysphere.enums.property.PgType;
 import com.rajveersingh.staysphere.service.TenantPropertyService;
 
@@ -41,6 +44,13 @@ public class TenantPropertyController {
                 page,
                 size,
                 sort);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{propertyId}")
+    public ResponseEntity<TenantPropertyResponse> getPropertyById(@PathVariable UUID propertyId) {
+        TenantPropertyResponse response = tenantPropertyService.getPropertyById(propertyId);
 
         return ResponseEntity.ok(response);
     }

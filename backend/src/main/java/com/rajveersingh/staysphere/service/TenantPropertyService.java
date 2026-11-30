@@ -17,7 +17,9 @@ import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
 import com.rajveersingh.staysphere.entity.PgProperty;
 import com.rajveersingh.staysphere.entity.PropertyImage;
 import com.rajveersingh.staysphere.enums.property.PgType;
+import com.rajveersingh.staysphere.enums.property.PropertyStatus;
 import com.rajveersingh.staysphere.exception.BadRequestException;
+import com.rajveersingh.staysphere.exception.ResourceNotFoundException;
 import com.rajveersingh.staysphere.repository.PgPropertyRepository;
 import com.rajveersingh.staysphere.repository.PropertyImageRepository;
 import com.rajveersingh.staysphere.specification.PropertySpecification;
@@ -112,6 +114,21 @@ public class TenantPropertyService {
         response.setLast(properties.isLast());
 
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public TenantPropertyResponse getPropertyById(UUID propertyId) {
+
+        PgProperty property = propertyRepository
+                .findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
+
+        String coverImageUrl = propertyImageRepository
+                .findByProperty_IdAndIsCoverTrue(propertyId)
+                .map(PropertyImage::getImageUrl)
+                .orElse(null);
+
+        return toTenantPropertyResponse(property, coverImageUrl);
     }
 
     private TenantPropertyResponse toTenantPropertyResponse(
