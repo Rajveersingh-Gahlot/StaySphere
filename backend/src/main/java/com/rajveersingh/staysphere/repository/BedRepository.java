@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.rajveersingh.staysphere.entity.Bed;
+import com.rajveersingh.staysphere.enums.property.PropertyStatus;
 
 public interface BedRepository extends JpaRepository<Bed, UUID> {
 
@@ -18,4 +19,7 @@ public interface BedRepository extends JpaRepository<Bed, UUID> {
     boolean existsByRoom_IdAndBedNumber(UUID roomId, String bedNumber);
 
     boolean existsByRoom_Id(UUID roomId);
+
+    List<Bed> findByRoom_IdAndRoom_Property_IdAndRoom_Property_StatusOrderByBedNumberAsc(
+        UUID roomId, UUID propertyId, PropertyStatus status);
 }

@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rajveersingh.staysphere.dto.bed.BedResponse;
 import com.rajveersingh.staysphere.dto.property.PropertyImageResponse;
+import com.rajveersingh.staysphere.dto.room.RoomResponse;
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyResponse;
 import com.rajveersingh.staysphere.enums.property.PgType;
@@ -58,10 +60,30 @@ public class TenantPropertyController {
     }
 
     @GetMapping("/{propertyId}/images")
-    public ResponseEntity<List<PropertyImageResponse>> getPropertyImages( @PathVariable UUID propertyId) {
+    public ResponseEntity<List<PropertyImageResponse>> getPropertyImages(@PathVariable UUID propertyId) {
 
         List<PropertyImageResponse> response = tenantPropertyService.getPropertyImages(propertyId);
 
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping("/{propertyId}/rooms")
+    public ResponseEntity<List<RoomResponse>> getPropertyRooms(
+            @PathVariable UUID propertyId) {
+
+        List<RoomResponse> response = tenantPropertyService.getPropertyRooms(propertyId);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{propertyId}/rooms/{roomId}/beds")
+    public ResponseEntity<List<BedResponse>> getRoomBeds(
+            @PathVariable UUID propertyId,
+            @PathVariable UUID roomId) {
+
+        List<BedResponse> response = tenantPropertyService.getRoomBeds(propertyId, roomId);
+
+        return ResponseEntity.ok(response);
+    }
+
 }

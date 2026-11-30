@@ -13,16 +13,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyResponse;
+import com.rajveersingh.staysphere.dto.bed.BedResponse;
 import com.rajveersingh.staysphere.dto.property.PropertyImageResponse;
+import com.rajveersingh.staysphere.dto.room.RoomResponse;
 import com.rajveersingh.staysphere.dto.tenant.TenantPropertyPageResponse;
+import com.rajveersingh.staysphere.entity.Bed;
 import com.rajveersingh.staysphere.entity.PgProperty;
 import com.rajveersingh.staysphere.entity.PropertyImage;
+import com.rajveersingh.staysphere.entity.Room;
 import com.rajveersingh.staysphere.enums.property.PgType;
 import com.rajveersingh.staysphere.enums.property.PropertyStatus;
 import com.rajveersingh.staysphere.exception.BadRequestException;
 import com.rajveersingh.staysphere.exception.ResourceNotFoundException;
+import com.rajveersingh.staysphere.repository.BedRepository;
 import com.rajveersingh.staysphere.repository.PgPropertyRepository;
 import com.rajveersingh.staysphere.repository.PropertyImageRepository;
+import com.rajveersingh.staysphere.repository.RoomRepository;
 import com.rajveersingh.staysphere.specification.PropertySpecification;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +39,9 @@ public class TenantPropertyService {
 
     private final PgPropertyRepository propertyRepository;
     private final PropertyImageRepository propertyImageRepository;
+
+    private final RoomRepository roomRepository;
+    private final BedRepository bedRepository;
 
     @Transactional(readOnly = true)
     public TenantPropertyPageResponse getProperties(
@@ -140,25 +149,48 @@ public class TenantPropertyService {
 
         List<PropertyImage> images = propertyImageRepository
                 .findByProperty_IdAndProperty_StatusOrderByIsCoverDescCreatedAtAscIdAsc(
-                    propertyId,PropertyStatus.ACTIVE);
+                        propertyId, PropertyStatus.ACTIVE);
 
         return images.stream()
                 .map(this::toPropertyImageResponse)
                 .toList();
     }
 
-    private PropertyImageResponse toPropertyImageResponse(PropertyImage image) {
+    @Transactional(readOnly = true)
+    public List<RoomResponse> getPropertyRooms(UUID propertyId) {
 
-        PropertyImageResponse response = new PropertyImageResponse();
+        propertyRepository
+                .findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
 
-        response.setId(image.getId());
-        response.setPropertyId(image.getProperty().getId());
-        response.setImageUrl(image.getImageUrl());
-        response.setCover(image.isCover());
-        response.setCreatedAt(image.getCreatedAt());
-        response.setUpdatedAt(image.getUpdatedAt());
+        List<Room> rooms = roomRepository
+                .findByProperty_IdAndProperty_StatusOrderByRoomNumberAsc(
+                        propertyId, PropertyStatus.ACTIVE);
 
-        return response;
+        return rooms.stream()
+                .map(this::toRoomResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BedResponse> getRoomBeds(
+            UUID propertyId, UUID roomId) {
+
+        boolean roomExists = roomRepository
+                .existsByIdAndProperty_IdAndProperty_Status(
+                        roomId, propertyId, PropertyStatus.ACTIVE);
+
+        if (!roomExists) {
+            throw new ResourceNotFoundException("Room not found");
+        }
+
+        List<Bed> beds = bedRepository
+                .findByRoom_IdAndRoom_Property_IdAndRoom_Property_StatusOrderByBedNumberAsc(
+                        roomId, propertyId, PropertyStatus.ACTIVE);
+
+        return beds.stream()
+                .map(this::toBedResponse)
+                .toList();
     }
 
     private TenantPropertyResponse toTenantPropertyResponse(
@@ -178,4 +210,48 @@ public class TenantPropertyService {
 
         return response;
     }
+
+    private PropertyImageResponse toPropertyImageResponse(PropertyImage image) {
+
+        PropertyImageResponse response = new PropertyImageResponse();
+
+        response.setId(image.getId());
+        response.setPropertyId(image.getProperty().getId());
+        response.setImageUrl(image.getImageUrl());
+        response.setCover(image.isCover());
+        response.setCreatedAt(image.getCreatedAt());
+        response.setUpdatedAt(image.getUpdatedAt());
+
+        return response;
+    }
+
+    private RoomResponse toRoomResponse(Room room) {
+
+        RoomResponse response = new RoomResponse();
+
+        response.setId(room.getId());
+        response.setPropertyId(room.getProperty().getId());
+        response.setRoomNumber(room.getRoomNumber());
+        response.setDescription(room.getDescription());
+        response.setFloorNumber(room.getFloorNumber());
+        response.setCreatedAt(room.getCreatedAt());
+        response.setUpdatedAt(room.getUpdatedAt());
+
+        return response;
+    }
+
+    private BedResponse toBedResponse(Bed bed) {
+
+        BedResponse response = new BedResponse();
+
+        response.setId(bed.getId());
+        response.setRoomId(bed.getRoom().getId());
+        response.setBedNumber(bed.getBedNumber());
+        response.setMonthlyRent(bed.getMonthlyRent());
+        response.setCreatedAt(bed.getCreatedAt());
+        response.setUpdatedAt(bed.getUpdatedAt());
+
+        return response;
+    }
+
 }
