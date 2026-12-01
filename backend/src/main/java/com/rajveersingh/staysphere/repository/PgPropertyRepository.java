@@ -25,4 +25,6 @@ public interface PgPropertyRepository extends
 
     Optional<PgProperty> findByIdAndStatus(UUID propertyId, PropertyStatus status);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<PgProperty> findOneById(UUID propertyId);
 }

@@ -1,5 +1,6 @@
-
 package com.rajveersingh.staysphere.security;
+
+import java.util.List;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,131 +31,136 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.List;
-
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-        private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-        @Bean
-        public PasswordEncoder passwordEncoder() {
-                return new BCryptPasswordEncoder();
-        }
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 
-        @Bean
-        public SecurityFilterChain securityFilterChain(HttpSecurity http)
-                        throws Exception {
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
 
-                CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        CookieCsrfTokenRepository csrfRepository =
+                CookieCsrfTokenRepository.withHttpOnlyFalse();
 
-                csrfRepository.setCookiePath("/");
-                csrfRepository.setCookieCustomizer(
-                                cookie -> cookie.sameSite("Lax"));
+        csrfRepository.setCookiePath("/");
+        csrfRepository.setCookieCustomizer(
+                cookie -> cookie.sameSite("Lax"));
 
-                CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
+        CsrfTokenRequestAttributeHandler csrfHandler =
+                new CsrfTokenRequestAttributeHandler();
 
-                http
-                                .csrf(csrf -> csrf
-                                                .csrfTokenRepository(csrfRepository)
-                                                .csrfTokenRequestHandler(csrfHandler)
-                                                .sessionAuthenticationStrategy(
-                                                                new NullAuthenticatedSessionStrategy()))
+        http
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfRepository)
+                        .csrfTokenRequestHandler(csrfHandler)
+                        .sessionAuthenticationStrategy(
+                                new NullAuthenticatedSessionStrategy()))
 
-                                .cors(cors -> cors
-                                                .configurationSource(corsConfigurationSource()))
+                .cors(cors -> cors
+                        .configurationSource(corsConfigurationSource()))
 
-                                .sessionManagement(session -> session
-                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-                                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> auth
 
-                                                .requestMatchers(
-                                                                HttpMethod.POST,
-                                                                "/api/users/register",
-                                                                "/api/users/login")
-                                                .permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/users/register",
+                                "/api/users/login")
+                        .permitAll()
 
-                                                .requestMatchers(
-                                                                HttpMethod.GET,
-                                                                "/api/users/csrf")
-                                                .permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/users/csrf")
+                        .permitAll()
 
-                                                .requestMatchers("/api/admin/**")
-                                                .hasRole("SUPER_ADMIN")
+                        .requestMatchers("/api/admin/**")
+                        .hasRole("SUPER_ADMIN")
 
-                                                .requestMatchers("/api/owner/**")
-                                                .hasRole("PG_OWNER")
+                        .requestMatchers("/api/owner/**")
+                        .hasRole("PG_OWNER")
 
-                                                .requestMatchers("/api/tenant/**")
-                                                .hasRole("TENANT")
+                        .requestMatchers("/api/tenant/**")
+                        .hasRole("TENANT")
 
-                                                .anyRequest().authenticated())
+                        .anyRequest().authenticated())
 
-                                .exceptionHandling(ex -> ex
-                                                .authenticationEntryPoint(
-                                                                (request, response, exception) -> response.sendError(
-                                                                                HttpServletResponse.SC_UNAUTHORIZED))
-                                                .accessDeniedHandler(
-                                                                (request, response, exception) -> response.sendError(
-                                                                                HttpServletResponse.SC_FORBIDDEN)))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(
+                                (request, response, exception) ->
+                                        response.setStatus(
+                                                HttpServletResponse.SC_UNAUTHORIZED))
 
-                                .formLogin(form -> form.disable())
-                                .httpBasic(basic -> basic.disable())
+                        .accessDeniedHandler(
+                                (request, response, exception) ->
+                                        response.setStatus(
+                                                HttpServletResponse.SC_FORBIDDEN)))
 
-                                .logout(logout -> logout
-                                                .logoutUrl("/api/users/logout")
+                .formLogin(form -> form.disable())
 
-                                                .addLogoutHandler(
-                                                                (request, response, authentication) -> {
+                .httpBasic(basic -> basic.disable())
 
-                                                                        ResponseCookie cookie = ResponseCookie
-                                                                                        .from("access_token", "")
-                                                                                        .httpOnly(true)
-                                                                                        .secure(false)
-                                                                                        .sameSite("Lax")
-                                                                                        .path("/")
-                                                                                        .maxAge(0)
-                                                                                        .build();
+                .logout(logout -> logout
+                        .logoutUrl("/api/users/logout")
 
-                                                                        response.addHeader(
-                                                                                        HttpHeaders.SET_COOKIE,
-                                                                                        cookie.toString());
-                                                                })
+                        .addLogoutHandler(
+                                (request, response, authentication) -> {
 
-                                                .logoutSuccessHandler(
-                                                                new HttpStatusReturningLogoutSuccessHandler(
-                                                                                HttpStatus.NO_CONTENT)))
+                                    ResponseCookie cookie =
+                                            ResponseCookie.from("access_token", "")
+                                                    .httpOnly(true)
+                                                    .secure(false)
+                                                    .sameSite("Lax")
+                                                    .path("/")
+                                                    .maxAge(0)
+                                                    .build();
 
-                                .addFilterBefore(
-                                                jwtAuthenticationFilter,
-                                                UsernamePasswordAuthenticationFilter.class);
+                                    response.addHeader(
+                                            HttpHeaders.SET_COOKIE,
+                                            cookie.toString());
+                                })
 
-                return http.build();
-        }
+                        .logoutSuccessHandler(
+                                new HttpStatusReturningLogoutSuccessHandler(
+                                        HttpStatus.NO_CONTENT)))
 
-        @Bean
-        public CorsConfigurationSource corsConfigurationSource() {
+                .addFilterBefore(
+                        jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class);
 
-                CorsConfiguration config = new CorsConfiguration();
+        return http.build();
+    }
 
-                config.setAllowedOrigins(
-                                List.of("http://localhost:5173"));
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
 
-                config.setAllowedMethods(
-                                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        CorsConfiguration config = new CorsConfiguration();
 
-                config.setAllowedHeaders(
-                                List.of("Content-Type", "X-XSRF-TOKEN"));
+        config.setAllowedOrigins(
+                List.of("http://localhost:5173"));
 
-                config.setAllowCredentials(true);
+        config.setAllowedMethods(
+                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
-                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        config.setAllowedHeaders(
+                List.of("Content-Type", "X-XSRF-TOKEN"));
 
-                source.registerCorsConfiguration("/**", config);
+        config.setAllowCredentials(true);
 
-                return source;
-        }
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", config);
+
+        return source;
+    }
 }

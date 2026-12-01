@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.rajveersingh.staysphere.entity.User;
@@ -25,4 +28,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     long countByRoleAndApprovalStatus(Role role, ApprovalStatus approvalStatus);
 
     long countByRoleAndAccountStatus(Role role, AccountStatus accountStatus);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findOneById(UUID userId);
 }
