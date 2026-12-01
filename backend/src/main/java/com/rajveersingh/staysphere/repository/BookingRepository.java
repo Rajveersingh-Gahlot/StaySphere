@@ -1,6 +1,7 @@
 package com.rajveersingh.staysphere.repository;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,7 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 
-public interface BookingRepository extends JpaRepository<Booking,UUID>{
+public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
         boolean existsByBed_Id(UUID bedId);
 
@@ -33,4 +34,12 @@ public interface BookingRepository extends JpaRepository<Booking,UUID>{
                         "bed.room.property"
         })
         Page<Booking> findByTenant_Id(UUID tenantId, Pageable pageable);
+
+        @EntityGraph(attributePaths = {
+                        "tenant",
+                        "bed",
+                        "bed.room",
+                        "bed.room.property"
+        })
+        Optional<Booking> findByIdAndTenant_Id(UUID bookingId, UUID tenantId);
 }

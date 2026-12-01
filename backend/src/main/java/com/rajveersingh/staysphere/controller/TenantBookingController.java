@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.rajveersingh.staysphere.dto.booking.BookingPageResponse;
@@ -60,7 +61,19 @@ public class TenantBookingController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/{bookingId}")
+    public ResponseEntity<BookingResponse> getBookingById(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable UUID bookingId) {
+
+        UUID tenantId = getTenantId(userDetails);
+
+        BookingResponse response = bookingService.getBookingById(tenantId, bookingId);
+
+        return ResponseEntity.ok(response);
+    }
+
     private UUID getTenantId(UserDetails userDetails) {
-    return UUID.fromString(userDetails.getUsername());
-}
+        return UUID.fromString(userDetails.getUsername());
+    }
 }

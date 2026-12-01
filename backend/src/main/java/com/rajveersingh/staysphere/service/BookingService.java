@@ -199,6 +199,16 @@ public class BookingService {
         return response;
     }
 
+    @Transactional(readOnly = true)
+    public BookingResponse getBookingById(UUID tenantId, UUID bookingId) {
+
+        Booking booking = bookingRepository
+                .findByIdAndTenant_Id(bookingId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+
+        return toBookingResponse(booking);
+    }
+
     private BookingResponse toBookingResponse(Booking booking) {
 
         Bed bed = booking.getBed();
