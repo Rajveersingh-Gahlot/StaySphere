@@ -28,6 +28,12 @@ import com.rajveersingh.staysphere.exception.BadRequestException;
 import com.rajveersingh.staysphere.exception.ResourceAlreadyExistsException;
 import com.rajveersingh.staysphere.exception.ResourceNotFoundException;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+import com.rajveersingh.staysphere.dto.booking.BookingPageResponse;
+
 import com.rajveersingh.staysphere.repository.BedRepository;
 import com.rajveersingh.staysphere.repository.BookingRepository;
 import com.rajveersingh.staysphere.repository.PgPropertyRepository;
@@ -152,6 +158,45 @@ public class BookingService {
         Booking savedBooking = bookingRepository.save(booking);
 
         return toBookingResponse(savedBooking);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingPageResponse getMyBookings(
+            UUID tenantId,
+            int page,
+            int size) {
+
+        if (page < 0 || size < 1 || size > 50) {
+            throw new BadRequestException(
+                    "Invalid pagination parameters");
+        }
+
+        Sort sorting = Sort.by(
+                Sort.Order.desc("createdAt"),
+                Sort.Order.asc("id"));
+
+        PageRequest pageable = PageRequest.of(
+                page, size, sorting);
+
+        Page<Booking> bookings = bookingRepository
+                .findByTenant_Id(tenantId, pageable);
+
+        List<BookingResponse> content = bookings.getContent()
+                .stream()
+                .map(this::toBookingResponse)
+                .toList();
+
+        BookingPageResponse response = new BookingPageResponse();
+
+        response.setContent(content);
+        response.setPage(bookings.getNumber());
+        response.setSize(bookings.getSize());
+        response.setTotalElements(bookings.getTotalElements());
+        response.setTotalPages(bookings.getTotalPages());
+        response.setFirst(bookings.isFirst());
+        response.setLast(bookings.isLast());
+
+        return response;
     }
 
     private BookingResponse toBookingResponse(Booking booking) {
