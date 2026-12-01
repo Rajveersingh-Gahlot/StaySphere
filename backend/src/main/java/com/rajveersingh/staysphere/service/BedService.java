@@ -6,6 +6,10 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rajveersingh.staysphere.enums.bed.BedStatus;
+import com.rajveersingh.staysphere.repository.BookingRepository;
+import com.rajveersingh.staysphere.repository.PgPropertyRepository;
+
 import com.rajveersingh.staysphere.dto.bed.BedResponse;
 import com.rajveersingh.staysphere.dto.bed.CreateBedRequest;
 import com.rajveersingh.staysphere.dto.bed.UpdateBedRequest;
@@ -26,6 +30,9 @@ public class BedService {
 
     private final BedRepository bedRepository;
     private final RoomRepository roomRepository;
+
+    private final BookingRepository bookingRepository;
+    private final PgPropertyRepository propertyRepository;
 
     @Transactional
     public BedResponse createBed(UUID roomId, UUID propertyId, UUID ownerId, CreateBedRequest request) {
@@ -79,7 +86,12 @@ public class BedService {
     }
 
     @Transactional
-    public BedResponse updateBed(UUID propertyId, UUID ownerId, UUID roomId, UUID bedId, UpdateBedRequest request) {
+    public BedResponse updateBed(
+            UUID propertyId,
+            UUID ownerId,
+            UUID roomId,
+            UUID bedId,
+            UpdateBedRequest request) {
 
         Room room = roomRepository
                 .findByIdAndProperty_IdAndProperty_Owner_Id(
@@ -87,7 +99,7 @@ public class BedService {
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
 
         Bed bed = bedRepository
-                .findByIdAndRoom_IdAndRoom_Property_Owner_Id(
+                .findOneByIdAndRoom_IdAndRoom_Property_Owner_Id(
                         bedId, roomId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bed not found"));
 
@@ -96,11 +108,20 @@ public class BedService {
         if (!bed.getBedNumber().equals(bedNumber)) {
 
             if (room.getProperty().getStatus() == PropertyStatus.ACTIVE) {
-                throw new BadRequestException("Cannot change bed number in an active property");
+                throw new BadRequestException(
+                        "Cannot change bed number in an active property");
             }
 
-            if (bedRepository.existsByRoom_IdAndBedNumber(roomId, bedNumber)) {
-                throw new ResourceAlreadyExistsException("Bed number already exists in this room");
+            if (bed.getStatus() != BedStatus.AVAILABLE) {
+                throw new BadRequestException(
+                        "Cannot change the number of an allocated bed");
+            }
+
+            if (bedRepository.existsByRoom_IdAndBedNumber(
+                    roomId, bedNumber)) {
+
+                throw new ResourceAlreadyExistsException(
+                        "Bed number already exists in this room");
             }
 
             bed.setBedNumber(bedNumber);
@@ -114,18 +135,39 @@ public class BedService {
     }
 
     @Transactional
-    public void deleteBed(UUID propertyId, UUID ownerId, UUID roomId, UUID bedId) {
+    public void deleteBed(
+            UUID propertyId,
+            UUID ownerId,
+            UUID roomId,
+            UUID bedId) {
 
-        Room room = roomRepository
-                .findByIdAndProperty_IdAndProperty_Owner_Id(roomId, propertyId, ownerId)
+        var property = propertyRepository
+                .findOneByIdAndOwner_Id(propertyId, ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
+
+        roomRepository
+                .findByIdAndProperty_IdAndProperty_Owner_Id(
+                        roomId, propertyId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
 
         Bed bed = bedRepository
-                .findByIdAndRoom_IdAndRoom_Property_Owner_Id(bedId, roomId, ownerId)
+                .findOneByIdAndRoom_IdAndRoom_Property_Owner_Id(
+                        bedId, roomId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bed not found"));
 
-        if (room.getProperty().getStatus() == PropertyStatus.ACTIVE) {
-            throw new BadRequestException("Cannot delete beds from an active property");
+        if (property.getStatus() == PropertyStatus.ACTIVE) {
+            throw new BadRequestException(
+                    "Cannot delete beds from an active property");
+        }
+
+        if (bed.getStatus() != BedStatus.AVAILABLE) {
+            throw new BadRequestException(
+                    "Cannot delete a reserved, booked or occupied bed");
+        }
+
+        if (bookingRepository.existsByBed_Id(bedId)) {
+            throw new BadRequestException(
+                    "Cannot delete a bed with booking history");
         }
 
         bedRepository.delete(bed);
@@ -139,6 +181,7 @@ public class BedService {
         response.setRoomId(bed.getRoom().getId());
         response.setBedNumber(bed.getBedNumber());
         response.setMonthlyRent(bed.getMonthlyRent());
+        response.setStatus(bed.getStatus());
         response.setCreatedAt(bed.getCreatedAt());
         response.setUpdatedAt(bed.getUpdatedAt());
 

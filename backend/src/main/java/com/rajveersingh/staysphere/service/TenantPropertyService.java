@@ -37,221 +37,221 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class TenantPropertyService {
 
-    private final PgPropertyRepository propertyRepository;
-    private final PropertyImageRepository propertyImageRepository;
+        private final PgPropertyRepository propertyRepository;
+        private final PropertyImageRepository propertyImageRepository;
 
-    private final RoomRepository roomRepository;
-    private final BedRepository bedRepository;
+        private final RoomRepository roomRepository;
+        private final BedRepository bedRepository;
 
-    @Transactional(readOnly = true)
-    public TenantPropertyPageResponse getProperties(
-            String keyword,
-            String city,
-            PgType pgType,
-            BigDecimal minRent,
-            BigDecimal maxRent,
-            int page,
-            int size,
-            String sort) {
+        @Transactional(readOnly = true)
+        public TenantPropertyPageResponse getProperties(
+                        String keyword,
+                        String city,
+                        PgType pgType,
+                        BigDecimal minRent,
+                        BigDecimal maxRent,
+                        int page,
+                        int size,
+                        String sort) {
 
-        if (page < 0 || size < 1 || size > 50) {
-            throw new BadRequestException(
-                    "Invalid pagination parameters");
+                if (page < 0 || size < 1 || size > 50) {
+                        throw new BadRequestException(
+                                        "Invalid pagination parameters");
+                }
+
+                if ((minRent != null && minRent.signum() < 0)
+                                || (maxRent != null && maxRent.signum() < 0)) {
+
+                        throw new BadRequestException("Rent cannot be negative");
+                }
+
+                if (minRent != null && maxRent != null
+                                && minRent.compareTo(maxRent) > 0) {
+
+                        throw new BadRequestException(
+                                        "Minimum rent cannot exceed maximum rent");
+                }
+
+                Sort sorting = switch (sort) {
+
+                        case "newest" -> Sort.by(
+                                        Sort.Order.desc("createdAt"),
+                                        Sort.Order.asc("id"));
+
+                        case "name" -> Sort.by(
+                                        Sort.Order.asc("name"),
+                                        Sort.Order.asc("id"));
+
+                        default -> throw new BadRequestException(
+                                        "Invalid sort option");
+                };
+
+                PageRequest pageable = PageRequest.of(page, size, sorting);
+
+                Page<PgProperty> properties = propertyRepository.findAll(
+                                PropertySpecification.search(
+                                                keyword, city, pgType, minRent, maxRent),
+                                pageable);
+
+                List<UUID> propertyIds = properties.getContent()
+                                .stream()
+                                .map(PgProperty::getId)
+                                .toList();
+
+                Map<UUID, String> coverImages = propertyIds.isEmpty()
+                                ? Map.of()
+                                : propertyImageRepository
+                                                .findByProperty_IdInAndIsCoverTrue(propertyIds)
+                                                .stream()
+                                                .collect(Collectors.toMap(
+                                                                image -> image.getProperty().getId(),
+                                                                PropertyImage::getImageUrl));
+
+                List<TenantPropertyResponse> content = properties.getContent()
+                                .stream()
+                                .map(property -> toTenantPropertyResponse(
+                                                property, coverImages.get(property.getId())))
+                                .toList();
+
+                TenantPropertyPageResponse response = new TenantPropertyPageResponse();
+
+                response.setContent(content);
+                response.setPage(properties.getNumber());
+                response.setSize(properties.getSize());
+                response.setTotalElements(properties.getTotalElements());
+                response.setTotalPages(properties.getTotalPages());
+                response.setFirst(properties.isFirst());
+                response.setLast(properties.isLast());
+
+                return response;
         }
 
-        if ((minRent != null && minRent.signum() < 0)
-                || (maxRent != null && maxRent.signum() < 0)) {
+        @Transactional(readOnly = true)
+        public TenantPropertyResponse getPropertyById(UUID propertyId) {
 
-            throw new BadRequestException("Rent cannot be negative");
+                PgProperty property = propertyRepository
+                                .findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
+                                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
+
+                String coverImageUrl = propertyImageRepository
+                                .findByProperty_IdAndIsCoverTrue(propertyId)
+                                .map(PropertyImage::getImageUrl)
+                                .orElse(null);
+
+                return toTenantPropertyResponse(property, coverImageUrl);
         }
 
-        if (minRent != null && maxRent != null
-                && minRent.compareTo(maxRent) > 0) {
+        @Transactional(readOnly = true)
+        public List<PropertyImageResponse> getPropertyImages(UUID propertyId) {
 
-            throw new BadRequestException(
-                    "Minimum rent cannot exceed maximum rent");
+                propertyRepository.findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
+                                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
+
+                List<PropertyImage> images = propertyImageRepository
+                                .findByProperty_IdAndProperty_StatusOrderByIsCoverDescCreatedAtAscIdAsc(
+                                                propertyId, PropertyStatus.ACTIVE);
+
+                return images.stream()
+                                .map(this::toPropertyImageResponse)
+                                .toList();
         }
 
-        Sort sorting = switch (sort) {
+        @Transactional(readOnly = true)
+        public List<RoomResponse> getPropertyRooms(UUID propertyId) {
 
-            case "newest" -> Sort.by(
-                    Sort.Order.desc("createdAt"),
-                    Sort.Order.asc("id"));
+                propertyRepository
+                                .findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
+                                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
 
-            case "name" -> Sort.by(
-                    Sort.Order.asc("name"),
-                    Sort.Order.asc("id"));
+                List<Room> rooms = roomRepository
+                                .findByProperty_IdAndProperty_StatusOrderByRoomNumberAsc(
+                                                propertyId, PropertyStatus.ACTIVE);
 
-            default -> throw new BadRequestException(
-                    "Invalid sort option");
-        };
-
-        PageRequest pageable = PageRequest.of(page, size, sorting);
-
-        Page<PgProperty> properties = propertyRepository.findAll(
-                PropertySpecification.search(
-                        keyword, city, pgType, minRent, maxRent),
-                pageable);
-
-        List<UUID> propertyIds = properties.getContent()
-                .stream()
-                .map(PgProperty::getId)
-                .toList();
-
-        Map<UUID, String> coverImages = propertyIds.isEmpty()
-                ? Map.of()
-                : propertyImageRepository
-                        .findByProperty_IdInAndIsCoverTrue(propertyIds)
-                        .stream()
-                        .collect(Collectors.toMap(
-                                image -> image.getProperty().getId(),
-                                PropertyImage::getImageUrl));
-
-        List<TenantPropertyResponse> content = properties.getContent()
-                .stream()
-                .map(property -> toTenantPropertyResponse(
-                        property, coverImages.get(property.getId())))
-                .toList();
-
-        TenantPropertyPageResponse response = new TenantPropertyPageResponse();
-
-        response.setContent(content);
-        response.setPage(properties.getNumber());
-        response.setSize(properties.getSize());
-        response.setTotalElements(properties.getTotalElements());
-        response.setTotalPages(properties.getTotalPages());
-        response.setFirst(properties.isFirst());
-        response.setLast(properties.isLast());
-
-        return response;
-    }
-
-    @Transactional(readOnly = true)
-    public TenantPropertyResponse getPropertyById(UUID propertyId) {
-
-        PgProperty property = propertyRepository
-                .findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
-
-        String coverImageUrl = propertyImageRepository
-                .findByProperty_IdAndIsCoverTrue(propertyId)
-                .map(PropertyImage::getImageUrl)
-                .orElse(null);
-
-        return toTenantPropertyResponse(property, coverImageUrl);
-    }
-
-    @Transactional(readOnly = true)
-    public List<PropertyImageResponse> getPropertyImages(UUID propertyId) {
-
-        propertyRepository.findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
-
-        List<PropertyImage> images = propertyImageRepository
-                .findByProperty_IdAndProperty_StatusOrderByIsCoverDescCreatedAtAscIdAsc(
-                        propertyId, PropertyStatus.ACTIVE);
-
-        return images.stream()
-                .map(this::toPropertyImageResponse)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<RoomResponse> getPropertyRooms(UUID propertyId) {
-
-        propertyRepository
-                .findByIdAndStatus(propertyId, PropertyStatus.ACTIVE)
-                .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
-
-        List<Room> rooms = roomRepository
-                .findByProperty_IdAndProperty_StatusOrderByRoomNumberAsc(
-                        propertyId, PropertyStatus.ACTIVE);
-
-        return rooms.stream()
-                .map(this::toRoomResponse)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<BedResponse> getRoomBeds(
-            UUID propertyId, UUID roomId) {
-
-        boolean roomExists = roomRepository
-                .existsByIdAndProperty_IdAndProperty_Status(
-                        roomId, propertyId, PropertyStatus.ACTIVE);
-
-        if (!roomExists) {
-            throw new ResourceNotFoundException("Room not found");
+                return rooms.stream()
+                                .map(this::toRoomResponse)
+                                .toList();
         }
 
-        List<Bed> beds = bedRepository
-                .findByRoom_IdAndRoom_Property_IdAndRoom_Property_StatusOrderByBedNumberAsc(
-                        roomId, propertyId, PropertyStatus.ACTIVE);
+        @Transactional(readOnly = true)
+        public List<BedResponse> getRoomBeds(
+                        UUID propertyId, UUID roomId) {
 
-        return beds.stream()
-                .map(this::toBedResponse)
-                .toList();
-    }
+                boolean roomExists = roomRepository
+                                .existsByIdAndProperty_IdAndProperty_Status(
+                                                roomId, propertyId, PropertyStatus.ACTIVE);
 
-    private TenantPropertyResponse toTenantPropertyResponse(
-            PgProperty property, String coverImageUrl) {
+                if (!roomExists) {
+                        throw new ResourceNotFoundException("Room not found");
+                }
 
-        TenantPropertyResponse response = new TenantPropertyResponse();
+                List<Bed> beds = bedRepository
+                                .findByRoom_IdAndRoom_Property_IdAndRoom_Property_StatusOrderByBedNumberAsc(
+                                                roomId, propertyId, PropertyStatus.ACTIVE);
 
-        response.setId(property.getId());
-        response.setName(property.getName());
-        response.setDescription(property.getDescription());
-        response.setAddress(property.getAddress());
-        response.setCity(property.getCity());
-        response.setState(property.getState());
-        response.setPincode(property.getPincode());
-        response.setPgType(property.getPgType());
-        response.setCoverImageUrl(coverImageUrl);
+                return beds.stream()
+                                .map(this::toBedResponse)
+                                .toList();
+        }
 
-        return response;
-    }
+        private TenantPropertyResponse toTenantPropertyResponse(
+                        PgProperty property, String coverImageUrl) {
 
-    private PropertyImageResponse toPropertyImageResponse(PropertyImage image) {
+                TenantPropertyResponse response = new TenantPropertyResponse();
 
-        PropertyImageResponse response = new PropertyImageResponse();
+                response.setId(property.getId());
+                response.setName(property.getName());
+                response.setDescription(property.getDescription());
+                response.setAddress(property.getAddress());
+                response.setCity(property.getCity());
+                response.setState(property.getState());
+                response.setPincode(property.getPincode());
+                response.setPgType(property.getPgType());
+                response.setCoverImageUrl(coverImageUrl);
 
-        response.setId(image.getId());
-        response.setPropertyId(image.getProperty().getId());
-        response.setImageUrl(image.getImageUrl());
-        response.setCover(image.isCover());
-        response.setCreatedAt(image.getCreatedAt());
-        response.setUpdatedAt(image.getUpdatedAt());
+                return response;
+        }
 
-        return response;
-    }
+        private PropertyImageResponse toPropertyImageResponse(PropertyImage image) {
 
-    private RoomResponse toRoomResponse(Room room) {
+                PropertyImageResponse response = new PropertyImageResponse();
 
-        RoomResponse response = new RoomResponse();
+                response.setId(image.getId());
+                response.setPropertyId(image.getProperty().getId());
+                response.setImageUrl(image.getImageUrl());
+                response.setCover(image.isCover());
+                response.setCreatedAt(image.getCreatedAt());
+                response.setUpdatedAt(image.getUpdatedAt());
 
-        response.setId(room.getId());
-        response.setPropertyId(room.getProperty().getId());
-        response.setRoomNumber(room.getRoomNumber());
-        response.setDescription(room.getDescription());
-        response.setFloorNumber(room.getFloorNumber());
-        response.setCreatedAt(room.getCreatedAt());
-        response.setUpdatedAt(room.getUpdatedAt());
+                return response;
+        }
 
-        return response;
-    }
+        private RoomResponse toRoomResponse(Room room) {
 
-    private BedResponse toBedResponse(Bed bed) {
+                RoomResponse response = new RoomResponse();
 
-        BedResponse response = new BedResponse();
+                response.setId(room.getId());
+                response.setPropertyId(room.getProperty().getId());
+                response.setRoomNumber(room.getRoomNumber());
+                response.setDescription(room.getDescription());
+                response.setFloorNumber(room.getFloorNumber());
+                response.setCreatedAt(room.getCreatedAt());
+                response.setUpdatedAt(room.getUpdatedAt());
 
-        response.setId(bed.getId());
-        response.setRoomId(bed.getRoom().getId());
-        response.setBedNumber(bed.getBedNumber());
-        response.setMonthlyRent(bed.getMonthlyRent());
-        response.setCreatedAt(bed.getCreatedAt());
-        response.setUpdatedAt(bed.getUpdatedAt());
+                return response;
+        }
 
-        return response;
-    }
+        private BedResponse toBedResponse(Bed bed) {
 
+                BedResponse response = new BedResponse();
+
+                response.setId(bed.getId());
+                response.setRoomId(bed.getRoom().getId());
+                response.setBedNumber(bed.getBedNumber());
+                response.setMonthlyRent(bed.getMonthlyRent());
+                response.setStatus(bed.getStatus());
+                response.setCreatedAt(bed.getCreatedAt());
+                response.setUpdatedAt(bed.getUpdatedAt());
+
+                return response;
+        }
 }

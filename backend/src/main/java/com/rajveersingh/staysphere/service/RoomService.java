@@ -17,6 +17,7 @@ import com.rajveersingh.staysphere.exception.ResourceAlreadyExistsException;
 import com.rajveersingh.staysphere.exception.ResourceNotFoundException;
 import com.rajveersingh.staysphere.repository.PgPropertyRepository;
 import com.rajveersingh.staysphere.repository.RoomRepository;
+import com.rajveersingh.staysphere.repository.BookingRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -26,6 +27,8 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
     private final PgPropertyRepository propertyRepository;
+
+    private final BookingRepository bookingRepository;
 
     @Transactional
     public RoomResponse createRoom(UUID propertyId, UUID ownerId, CreateRoomRequest request) {
@@ -121,17 +124,29 @@ public class RoomService {
     }
 
     @Transactional
-    public void deleteRoom(UUID propertyId, UUID ownerId, UUID roomId) {
+    public void deleteRoom(
+            UUID propertyId,
+            UUID ownerId,
+            UUID roomId) {
 
-        PgProperty property = propertyRepository.findByIdAndOwner_Id(propertyId, ownerId)
+        PgProperty property = propertyRepository
+                .findOneByIdAndOwner_Id(propertyId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Property does not exist"));
 
         if (property.getStatus() == PropertyStatus.ACTIVE) {
-            throw new BadRequestException("Cannot delete rooms from an active property");
+            throw new BadRequestException(
+                    "Cannot delete rooms from an active property");
         }
 
-        Room room = roomRepository.findByIdAndProperty_IdAndProperty_Owner_Id(roomId, propertyId, ownerId)
+        Room room = roomRepository
+                .findByIdAndProperty_IdAndProperty_Owner_Id(
+                        roomId, propertyId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+
+        if (bookingRepository.existsByBed_Room_Id(roomId)) {
+            throw new BadRequestException(
+                    "Cannot delete a room with booking history");
+        }
 
         roomRepository.delete(room);
     }

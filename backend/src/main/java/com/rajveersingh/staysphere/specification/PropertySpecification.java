@@ -9,6 +9,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import com.rajveersingh.staysphere.entity.Bed;
 import com.rajveersingh.staysphere.entity.PgProperty;
+import com.rajveersingh.staysphere.enums.bed.BedStatus;
 import com.rajveersingh.staysphere.enums.property.PgType;
 import com.rajveersingh.staysphere.enums.property.PropertyStatus;
 
@@ -69,6 +70,9 @@ public final class PropertySpecification {
 
                 bedPredicates.add(
                         cb.equal(bed.get("room").get("property"), root));
+
+                bedPredicates.add(
+                        cb.equal(bed.get("status"), BedStatus.AVAILABLE));
 
                 if (minRent != null) {
 

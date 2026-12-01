@@ -22,6 +22,8 @@ import com.rajveersingh.staysphere.repository.BedRepository;
 import com.rajveersingh.staysphere.repository.PgPropertyRepository;
 import com.rajveersingh.staysphere.repository.RoomRepository;
 import com.rajveersingh.staysphere.repository.UserRepository;
+import com.rajveersingh.staysphere.enums.booking.BookingStatus;
+import com.rajveersingh.staysphere.repository.BookingRepository;
 
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,8 @@ public class PgPropertyService {
 
     private final RoomRepository roomRepository;
     private final BedRepository bedRepository;
+
+    private final BookingRepository bookingRepository;
 
     @Transactional
     public PropertyResponse createProperty(CreatePropertyRequest request, UUID ownerId) {
@@ -119,24 +123,48 @@ public class PgPropertyService {
     }
 
     @Transactional
-    public PropertyResponse updatePropertyStatus(UUID propertyId, UUID ownerId, UpdatePropertyStatusRequest request) {
+    public PropertyResponse updatePropertyStatus(
+            UUID propertyId,
+            UUID ownerId,
+            UpdatePropertyStatusRequest request) {
 
-        PgProperty property = propertyRepository.findByIdAndOwner_Id(propertyId, ownerId)
+        PgProperty property = propertyRepository
+                .findOneByIdAndOwner_Id(propertyId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
 
         PropertyStatus currentStatus = property.getStatus();
         PropertyStatus requestedStatus = request.getStatus();
 
         if (requestedStatus == PropertyStatus.DRAFT) {
-            throw new BadRequestException("Property status cannot be changed to DRAFT");
+            throw new BadRequestException(
+                    "Property status cannot be changed to DRAFT");
         }
 
         if (currentStatus == requestedStatus) {
             return toPropertyResponse(property);
         }
 
-        if (currentStatus == PropertyStatus.DRAFT && requestedStatus == PropertyStatus.INACTIVE) {
-            throw new BadRequestException("A draft property cannot be deactivated");
+        if (currentStatus == PropertyStatus.DRAFT
+                && requestedStatus == PropertyStatus.INACTIVE) {
+
+            throw new BadRequestException(
+                    "A draft property cannot be deactivated");
+        }
+
+        if (requestedStatus == PropertyStatus.INACTIVE) {
+
+            boolean hasOngoingBookings = bookingRepository
+                    .existsByBed_Room_Property_IdAndStatusIn(
+                            propertyId,
+                            List.of(
+                                    BookingStatus.PENDING,
+                                    BookingStatus.APPROVED,
+                                    BookingStatus.CONFIRMED));
+
+            if (hasOngoingBookings) {
+                throw new BadRequestException(
+                        "Cannot deactivate a property with ongoing bookings");
+            }
         }
 
         if (requestedStatus == PropertyStatus.ACTIVE) {
